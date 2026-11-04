@@ -40,10 +40,10 @@ export function Navbar() {
       return
     }
 
-    navigate({ to: isStoreCustomer ? "/tienda" : "/dashboard" })
+    navigate({ to: isStoreCustomer ? "/mis-pedidos" : "/dashboard" })
   }
 
-  const panelLabel = sessionReady && isStoreCustomer ? "Ir a tienda" : "Ir al Panel"
+  const panelLabel = sessionReady && isStoreCustomer ? "Mis pedidos" : "Ir al Panel"
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-purple-950/10 bg-white/92 shadow-sm backdrop-blur-xl supports-[backdrop-filter]:bg-white/82">
@@ -174,6 +174,9 @@ export function Navbar() {
         loginTitle="Acceso cliente"
         loginDescription="Ingresa con tu cuenta de cliente para continuar tu compra."
         registerDescription="Crea tu cuenta de cliente para guardar tus pedidos y comprar en la tienda."
+        onAuthenticated={(userData) => {
+          if (userData.rol?.codigo === CLIENTE_TIENDA) void navigate({ to: "/mis-pedidos" })
+        }}
       />
     </header>
   )

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { QRCodeSVG } from 'qrcode.react'
 import {
   ArrowLeft,
   CheckCircle2,
@@ -20,7 +22,7 @@ import { toast } from 'sonner'
 
 import { AuthModal } from '@/components/auth/AuthModal'
 import { SimulatedPaymentModal } from '@/components/landing/SimulatedPaymentModal'
-import { CustomerOrdersTable } from '@/components/landing/CustomerOrdersTable'
+import DeliveryLocationMap from '@/components/landing/DeliveryLocationMap'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -109,6 +111,7 @@ interface CheckoutResponse {
   costoEnvio: number
   total: number
   moneda: string
+  codigoConformidad: string | null
 }
 
 interface SimulatedPaymentResponse {
@@ -215,6 +218,7 @@ function drawTintedProductImage(context: CanvasRenderingContext2D, image: HTMLIm
 }
 
 export function LandingShop() {
+  const navigate = useNavigate()
   const { sessionReady, dbUser, signOut } = useAuth()
   const isStoreCustomer = dbUser?.rol?.codigo === 'CLIENTE_TIENDA'
   const [loading, setLoading] = useState(true)
@@ -231,7 +235,7 @@ export function LandingShop() {
   const [authOpen, setAuthOpen] = useState(false)
   const [pendingCheckout, setPendingCheckout] = useState(false)
   const [confirmedOrder, setConfirmedOrder] = useState<CheckoutResponse | null>(null)
-  const [ordersRefreshKey, setOrdersRefreshKey] = useState(0)
+  const [confirmedQrOpen, setConfirmedQrOpen] = useState(false)
   const [pendingPayment, setPendingPayment] = useState<{
     order: CheckoutResponse
     method: 'TARJETA' | 'YAPE_PLIN'
@@ -328,7 +332,7 @@ export function LandingShop() {
     toast.success(`Pedido ${order.codigo} creado. Completa el pago para continuar.`)
   }
 
-  const handleSimulatedPaymentSuccess = (payment: SimulatedPaymentResponse) => {
+  const handleSimulatedPaymentSuccess = async (payment: SimulatedPaymentResponse) => {
     if (!pendingPayment) return
     const paidOrder: CheckoutResponse = {
       ...pendingPayment.order,
@@ -339,7 +343,6 @@ export function LandingShop() {
     checkoutKeyRef.current = null
     setPendingPayment(null)
     setConfirmedOrder(paidOrder)
-    setOrdersRefreshKey((key) => key + 1)
     toast.success(payment.mensaje)
   }
 
@@ -433,7 +436,6 @@ export function LandingShop() {
           </div>
         </div>
 
-        {sessionReady && isStoreCustomer && <CustomerOrdersTable refreshKey={ordersRefreshKey} />}
       </div>
 
       {selectedProduct && (
@@ -492,16 +494,27 @@ export function LandingShop() {
 
       {confirmedOrder && (
         <div className='fixed inset-0 z-[95] grid place-items-center bg-slate-950/55 p-4' role='dialog' aria-modal='true' aria-label='Pedido confirmado'>
-          <div className='w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl'>
+          <div className='w-full max-w-md rounded-3xl bg-white p-5 text-center shadow-2xl sm:p-7'>
             <CheckCircle2 className='mx-auto h-12 w-12 text-emerald-600' />
-            <h3 className='mt-4 text-2xl font-black text-slate-950'>Pedido registrado</h3>
-            <p className='mt-2 text-slate-600'>Código: <strong>{confirmedOrder.codigo}</strong></p>
-            <p className='mt-1 text-sm text-slate-500'>El pedido está {confirmedOrder.estado}; el pago está {confirmedOrder.estadoPago}.</p>
-            <p className='mt-4 text-xl font-black text-slate-950'>{money(confirmedOrder.total)}</p>
-            <Button type='button' onClick={() => setConfirmedOrder(null)} className='mt-6 w-full bg-slate-800 text-white hover:bg-slate-700'>Continuar comprando</Button>
+            <h3 className='mt-3 text-2xl font-black text-slate-950'>¡Pedido registrado!</h3>
+            <p className='mt-1 text-sm text-slate-600'>Pedido <strong>{confirmedOrder.codigo}</strong> · {money(confirmedOrder.total)}</p>
+            <div className='mt-4 rounded-2xl border-2 border-violet-300 bg-violet-50 p-4 text-left'>
+              <p className='text-sm font-black text-violet-950'>🔐 Código de conformidad para recibir tu pedido</p>
+              <p className='mt-1 text-sm leading-6 text-slate-700'>Cuando el repartidor te entregue el pedido, <strong>muéstrale este código o QR</strong>. El repartidor debe validarlo para confirmar la entrega.</p>
+              {confirmedOrder.codigoConformidad ? <div className='mt-3 flex items-center gap-3 rounded-xl bg-white p-3'>
+                <button type='button' onClick={() => setConfirmedQrOpen(true)} aria-label='Ampliar QR de conformidad' className='rounded-lg border bg-white p-1'><QRCodeSVG value={JSON.stringify({ pedidoId: confirmedOrder.pedidoId, codigo: confirmedOrder.codigoConformidad })} size={80} includeMargin /></button>
+                <div><p className='text-[10px] font-bold uppercase tracking-wide text-slate-500'>Tu código</p><p className='break-all font-mono text-lg font-black tracking-wider text-slate-950'>{confirmedOrder.codigoConformidad}</p><button type='button' onClick={() => setConfirmedQrOpen(true)} className='mt-1 text-xs font-bold text-violet-800 underline'>Ampliar QR</button></div>
+              </div> : <p className='mt-2 text-xs text-slate-600'>Puedes consultar tu código y QR en cualquier momento desde el detalle de tu pedido.</p>}
+              <p className='mt-2 text-xs font-semibold text-violet-900'>También encontrarás este código y el QR en <strong>Mis pedidos → detalle de tu pedido</strong>.</p>
+            </div>
+            <p className='mt-3 text-xs text-slate-500'>Estado: {confirmedOrder.estado.replaceAll('_', ' ')} · Pago: {confirmedOrder.estadoPago}</p>
+            <Button type='button' onClick={() => { setConfirmedOrder(null); void navigate({ to: '/mis-pedidos' }) }} className='mt-4 min-h-11 w-full bg-sabiduria-purple text-white hover:bg-sabiduria-purple-soft'>Ver mis pedidos</Button>
+            <button type='button' onClick={() => setConfirmedOrder(null)} className='mt-3 text-sm font-semibold text-slate-500 underline underline-offset-4'>Continuar comprando</button>
           </div>
         </div>
       )}
+
+      {confirmedQrOpen && confirmedOrder?.codigoConformidad && <div className='fixed inset-0 z-[120] grid place-items-center bg-slate-950/80 p-4' role='dialog' aria-modal='true' aria-label='Código QR de conformidad' onClick={() => setConfirmedQrOpen(false)}><div className='w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl' onClick={(event) => event.stopPropagation()}><p className='text-xs font-bold uppercase tracking-wider text-violet-700'>Presenta este código al repartidor</p><div className='mx-auto mt-4 inline-block rounded-2xl border p-3'><QRCodeSVG value={JSON.stringify({ pedidoId: confirmedOrder.pedidoId, codigo: confirmedOrder.codigoConformidad })} size={280} level='H' includeMargin /></div><p className='mt-3 font-mono text-xl font-black tracking-widest'>{confirmedOrder.codigoConformidad}</p><Button type='button' className='mt-4 w-full' onClick={() => setConfirmedQrOpen(false)}>Cerrar</Button></div></div>}
 
       <AuthModal
         isOpen={authOpen}
@@ -872,6 +885,9 @@ function CheckoutModal({ cart, totals, checkoutKeyRef, onClose, onRequireAuth, o
   const [fiscalAddress, setFiscalAddress] = useState('')
   const [billingEmail, setBillingEmail] = useState(user?.email ?? '')
   const [deliveryUbigeo, setDeliveryUbigeo] = useState('')
+  const [deliveryAddress, setDeliveryAddress] = useState(cart[0]?.deliveryAddress ?? '')
+  const [deliveryPhone, setDeliveryPhone] = useState('')
+  const [deliveryCoordinates, setDeliveryCoordinates] = useState<{ latitude: number; longitude: number } | null>(null)
   const [departments, setDepartments] = useState<string[]>([])
   const [provinces, setProvinces] = useState<string[]>([])
   const [districts, setDistricts] = useState<Ubigeo[]>([])
@@ -927,6 +943,14 @@ function CheckoutModal({ cart, totals, checkoutKeyRef, onClose, onRequireAuth, o
         return
       }
     }
+    if (!deliveryAddress.trim()) {
+      toast.error('Ingresa la dirección de entrega.')
+      return
+    }
+    if (!deliveryCoordinates) {
+      toast.error('Selecciona en el mapa el punto exacto de entrega.')
+      return
+    }
     if (!billingEmail.trim()) {
       toast.error('Ingresa el correo para el comprobante.')
       return
@@ -939,8 +963,7 @@ function CheckoutModal({ cart, totals, checkoutKeyRef, onClose, onRequireAuth, o
 
     const firstItem = cart[0]
     const sameDelivery = cart.every((item) =>
-      item.deliveryZone === firstItem.deliveryZone
-      && item.deliveryAddress.trim() === firstItem.deliveryAddress.trim(),
+      item.deliveryZone === firstItem.deliveryZone,
     )
     if (!sameDelivery) {
       toast.error('Agrupa en un pedido productos con la misma dirección y zona de entrega.')
@@ -972,10 +995,13 @@ function CheckoutModal({ cart, totals, checkoutKeyRef, onClose, onRequireAuth, o
         idempotencyKey,
         termsAccepted: accepted,
         delivery: {
-          address: firstItem.deliveryAddress.trim(),
+          address: deliveryAddress.trim(),
           reference: '',
+          phone: deliveryPhone.trim(),
           zoneId: firstItem.deliveryZone,
           ubigeo: deliveryUbigeo,
+          latitude: deliveryCoordinates.latitude,
+          longitude: deliveryCoordinates.longitude,
         },
         billingDetails: {
           invoiceType,
@@ -1026,11 +1052,20 @@ function CheckoutModal({ cart, totals, checkoutKeyRef, onClose, onRequireAuth, o
           <div className='space-y-5'>
             <div className='rounded-2xl bg-white p-5 shadow-sm'>
               <h4 className='font-black text-slate-950'>Dirección de entrega</h4>
-              <p className='mt-3 text-sm leading-6 text-slate-600'>{cart[0]?.deliveryAddress || 'Sin dirección registrada'}</p>
+              <label className='mt-3 block text-sm font-semibold text-slate-700'>Dirección de entrega
+                <Textarea value={deliveryAddress} onChange={(event) => setDeliveryAddress(event.target.value)} placeholder='Calle, número, urbanización y referencia cercana' rows={2} className='mt-1 font-normal' />
+              </label>
+              <label className='mt-3 block text-sm font-semibold text-slate-700'>Teléfono de contacto para la entrega (opcional)
+                <Input value={deliveryPhone} onChange={(event) => setDeliveryPhone(event.target.value.replace(/[^0-9+() -]/g, '').slice(0, 30))} placeholder='Ej: 987 654 321' inputMode='tel' className='mt-1 font-normal' />
+              </label>
               <div className='mt-4 grid gap-3 sm:grid-cols-3'>
                 <label className='text-sm font-semibold text-slate-700'>Departamento<select value={deliveryDepartment} onChange={(event) => { setDeliveryDepartment(event.target.value); setDeliveryProvince(''); setDeliveryUbigeo('') }} className='mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm font-normal'><option value=''>Selecciona</option>{departments.map((department) => <option key={department} value={department}>{department}</option>)}</select></label>
                 <label className='text-sm font-semibold text-slate-700'>Provincia<select value={deliveryProvince} onChange={(event) => { setDeliveryProvince(event.target.value); setDeliveryUbigeo('') }} disabled={!deliveryDepartment} className='mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm font-normal'><option value=''>Selecciona</option>{provinces.map((province) => <option key={province} value={province}>{province}</option>)}</select></label>
                 <label className='text-sm font-semibold text-slate-700'>Distrito<select value={deliveryUbigeo} onChange={(event) => setDeliveryUbigeo(event.target.value)} disabled={!deliveryProvince} className='mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm font-normal'><option value=''>Selecciona</option>{districts.map((district) => <option key={district.ubigeo} value={district.ubigeo}>{district.distrito}</option>)}</select></label>
+              </div>
+              <div className='mt-4'>
+                <p className='mb-2 text-sm font-semibold text-slate-700'>Ubica el punto exacto de entrega</p>
+                <DeliveryLocationMap value={deliveryCoordinates} onChange={setDeliveryCoordinates} />
               </div>
               <div className='mt-4 rounded-xl bg-purple-50 p-4 text-sm text-sabiduria-purple'>Entrega estimada según zona seleccionada. La validación logística final se realizará al confirmar el pedido.</div>
             </div>

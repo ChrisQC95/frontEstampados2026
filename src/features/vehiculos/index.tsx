@@ -34,6 +34,7 @@ const EMPTY_FORM: Omit<Vehiculo, 'id'> = {
   placa: '',
   marca: '',
   modelo: '',
+  capacidadCargaKg: null,
   activo: true,
 };
 
@@ -178,6 +179,7 @@ export default function VehiculosPage() {
               <TableHead className='font-semibold text-slate-700'>Placa</TableHead>
               <TableHead className='font-semibold text-slate-700'>Marca</TableHead>
               <TableHead className='font-semibold text-slate-700'>Modelo</TableHead>
+              <TableHead className='text-right font-semibold text-slate-700'>Capacidad (kg)</TableHead>
               <TableHead className='font-semibold text-slate-700'>Estado</TableHead>
               <TableHead className='text-right font-semibold text-slate-700'>Acciones</TableHead>
             </TableRow>
@@ -186,7 +188,7 @@ export default function VehiculosPage() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={5} className='h-28 text-center text-slate-400'>
+                <TableCell colSpan={6} className='h-28 text-center text-slate-400'>
                   <div className='flex items-center justify-center gap-2'>
                     <span className='inline-block h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600' />
                     Cargando vehículos...
@@ -195,7 +197,7 @@ export default function VehiculosPage() {
               </TableRow>
             ) : vehiculosFiltrados.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className='h-28 text-center text-slate-400'>
+                <TableCell colSpan={6} className='h-28 text-center text-slate-400'>
                   {search
                     ? 'No se encontraron vehículos con ese criterio de búsqueda.'
                     : 'No hay vehículos registrados. Haz clic en "Nuevo Vehículo" para comenzar.'}
@@ -222,6 +224,10 @@ export default function VehiculosPage() {
                   </TableCell>
 
                   {/* Estado Badge */}
+                  <TableCell className='text-right text-sm text-slate-600'>
+                    {v.capacidadCargaKg != null ? `${Number(v.capacidadCargaKg).toFixed(2)} kg` : '—'}
+                  </TableCell>
+
                   <TableCell>
                     {v.activo ? (
                       <Badge className='border-emerald-200 bg-emerald-50 text-emerald-700'>
@@ -329,6 +335,20 @@ export default function VehiculosPage() {
                   onChange={(e) => set('modelo', e.target.value)}
                 />
               </div>
+            </div>
+
+            <div className='space-y-1.5'>
+              <Label htmlFor='capacidadCargaKg'>Capacidad máxima de carga (kg)</Label>
+              <Input
+                id='capacidadCargaKg'
+                type='number'
+                min='0.01'
+                step='0.01'
+                placeholder='Ej: 1200.00'
+                value={formData.capacidadCargaKg ?? ''}
+                onChange={(e) => set('capacidadCargaKg', e.target.value === '' ? null : Number(e.target.value))}
+              />
+              <p className='text-[11px] text-slate-400'>Opcional para conservar vehículos existentes; se pedirá antes de asignar cargas.</p>
             </div>
 
             {/* ── Estado Activo ── */}

@@ -31,7 +31,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useConfirmStore } from '@/stores/useConfirmStore';
 
-import { deleteConductor, getConductores, saveConductor } from './api';
+import { deleteConductor, getConductores, getUsuariosTransportistas, saveConductor, type UsuarioTransportista } from './api';
 import type { Conductor } from './types';
 
 // ─── Catálogo de tipos de documento (SUNAT) ─────────────────────────────────
@@ -52,6 +52,7 @@ const EMPTY_FORM: Omit<Conductor, 'id'> = {
   numeroDocumento: '',
   nombreCompleto: '',
   licenciaConducir: '',
+  transportistaUsuarioId: null,
   activo: true,
 };
 
@@ -78,6 +79,7 @@ export default function ConductoresPage() {
 
   // ── Estado ──
   const [conductores, setConductores] = useState<Conductor[]>([]);
+  const [transportistas, setTransportistas] = useState<UsuarioTransportista[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
@@ -95,8 +97,11 @@ export default function ConductoresPage() {
     }
     setLoading(true);
     try {
-      const data = await getConductores(currentUserId);
+      const [data, transporterAccounts] = await Promise.all([
+        getConductores(currentUserId), getUsuariosTransportistas(),
+      ]);
       setConductores(data);
+      setTransportistas(transporterAccounts);
     } catch {
       toast.error('Error al cargar los conductores desde el servidor.');
     } finally {
@@ -220,6 +225,7 @@ export default function ConductoresPage() {
               <TableHead className='font-semibold text-slate-700'>Tipo Doc.</TableHead>
               <TableHead className='font-semibold text-slate-700'>N° Documento</TableHead>
               <TableHead className='font-semibold text-slate-700'>Licencia</TableHead>
+              <TableHead className='font-semibold text-slate-700'>Cuenta del portal</TableHead>
               <TableHead className='font-semibold text-slate-700'>Estado</TableHead>
               <TableHead className='text-right font-semibold text-slate-700'>Acciones</TableHead>
             </TableRow>
@@ -228,7 +234,7 @@ export default function ConductoresPage() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={6} className='h-28 text-center text-slate-400'>
+                <TableCell colSpan={7} className='h-28 text-center text-slate-400'>
                   <div className='flex items-center justify-center gap-2'>
                     <span className='inline-block h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600' />
                     Cargando conductores...
@@ -237,7 +243,7 @@ export default function ConductoresPage() {
               </TableRow>
             ) : conductoresFiltrados.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className='h-28 text-center text-slate-400'>
+                <TableCell colSpan={7} className='h-28 text-center text-slate-400'>
                   {search
                     ? 'No se encontraron conductores con ese criterio.'
                     : 'No hay conductores registrados. Haz clic en "Nuevo Conductor" para comenzar.'}
@@ -269,6 +275,10 @@ export default function ConductoresPage() {
                     <span className='rounded bg-blue-50 px-2 py-0.5 font-mono text-sm font-bold tracking-widest text-blue-700'>
                       {c.licenciaConducir}
                     </span>
+                  </TableCell>
+
+                  <TableCell className='text-xs text-slate-600'>
+                    {transportistas.find((user) => user.id === c.transportistaUsuarioId)?.email ?? 'Sin vincular'}
                   </TableCell>
 
                   {/* Estado Badge */}
@@ -418,6 +428,23 @@ export default function ConductoresPage() {
               <p className='text-[11px] text-slate-400'>
                 Se convierte a mayúsculas automáticamente.
               </p>
+            </div>
+
+            <div className='space-y-1.5'>
+              <Label htmlFor='transportistaUsuarioId'>Cuenta de acceso al portal</Label>
+              <Select
+                value={formData.transportistaUsuarioId == null ? 'none' : String(formData.transportistaUsuarioId)}
+                onValueChange={(value) => set('transportistaUsuarioId', value === 'none' ? null : Number(value))}
+              >
+                <SelectTrigger id='transportistaUsuarioId'><SelectValue placeholder='Selecciona una cuenta TRANSPORTISTA' /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='none'>Sin vincular</SelectItem>
+                  {transportistas.map((user) => (
+                    <SelectItem key={user.id} value={String(user.id)}>{user.nombre} · {user.email}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className='text-[11px] text-slate-500'>Crea primero la cuenta con rol TRANSPORTISTA en Usuarios. Una cuenta solo puede vincularse a un conductor.</p>
             </div>
 
             {/* ── Estado Activo (toggle) ── */}

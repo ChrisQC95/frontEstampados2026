@@ -376,6 +376,7 @@ export default function NuevaVenta({ pedidosQuery = '' }: { pedidosQuery?: strin
 
   const clienteSeleccionado = socios.find(s => s.id.toString() === clienteId)
     ?? (clienteId === '0' ? clientePedido ?? undefined : undefined)
+  const esFacturacionPedidoTienda = pedidoTiendaIds.length > 0
   const isFacturaValid = tipoComprobante === '1'
     ? clienteSeleccionado?.tipoDocumento === '06' && clienteSeleccionado?.numeroDocumento.length === 11
     : true
@@ -384,7 +385,7 @@ export default function NuevaVenta({ pedidosQuery = '' }: { pedidosQuery?: strin
   const clienteRequerido = esNotaDeVenta ? true : !!clienteId
 
   const canSubmit = detalles.length > 0 && !pedidoCargaError && clienteRequerido && serieId && isFacturaValid &&
-    (!generarGuia || (vehiculoId && conductorId && pesoBruto && dirPartida && ubiPartida && dirLlegada && ubiLlegada))
+    (!generarGuia || esFacturacionPedidoTienda || (vehiculoId && conductorId && pesoBruto && dirPartida && ubiPartida && dirLlegada && ubiLlegada))
 
   const handleGuardar = async () => {
     if (!usuarioId) return
@@ -394,7 +395,7 @@ export default function NuevaVenta({ pedidosQuery = '' }: { pedidosQuery?: strin
 
       // La Guía de Remisión nunca aplica para Nota de Venta
       let guiaRemision: GuiaRemisionRequestDTO | null = null
-      if (generarGuia && !esNotaDeVenta) {
+      if (generarGuia && !esNotaDeVenta && !esFacturacionPedidoTienda) {
         guiaRemision = {
           vehiculoId: Number(vehiculoId),
           conductorId: Number(conductorId),
@@ -737,8 +738,21 @@ export default function NuevaVenta({ pedidosQuery = '' }: { pedidosQuery?: strin
             </CardContent>
           </Card>
 
-          {/* CARD 3: GUÍA DE REMISIÓN — oculta para Nota de Venta */}
-          {!esNotaDeVenta && (
+          {/* Las compras ecommerce asignan vehículo/conductor desde Logística después de facturar. */}
+          {esFacturacionPedidoTienda && !esNotaDeVenta && (
+            <Card className="border-violet-200 bg-violet-50/70 shadow-sm">
+              <CardContent className="p-4 text-sm text-violet-950">
+                <p className="font-semibold">Datos de traslado gestionados desde Logística</p>
+                <p className="mt-1 text-violet-900/80">
+                  Al guardar esta venta, los pedidos facturados aparecerán en la bandeja de despacho. Allí se asignan el vehículo y el conductor para la ruta, evitando registrar esos datos dos veces.
+                  La planificación logística actual no emite automáticamente una guía de remisión electrónica.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* CARD 3: GUÍA DE REMISIÓN para ventas que no provienen de pedidos ecommerce */}
+          {!esNotaDeVenta && !esFacturacionPedidoTienda && (
             <Card className="shadow-sm border-slate-200">
               <CardHeader className="bg-slate-50 border-b pb-3 pt-4 px-5 flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="text-sm font-semibold text-slate-700 uppercase tracking-wider">

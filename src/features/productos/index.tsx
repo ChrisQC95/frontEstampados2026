@@ -65,6 +65,7 @@ const EMPTY_FORM: Omit<Producto, 'id'> = {
   afectoIgv: true,
   stockActual: 0,
   stockMinimo: 0,
+  pesoUnitarioKg: null,
 };
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -237,6 +238,7 @@ export default function ProductosPage() {
               <TableHead className='text-right font-semibold text-slate-700'>
                 Stock
               </TableHead>
+              <TableHead className='text-right font-semibold text-slate-700'>Peso (kg)</TableHead>
               <TableHead className='text-right font-semibold text-slate-700'>
                 Acciones
               </TableHead>
@@ -246,7 +248,7 @@ export default function ProductosPage() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={9} className='h-28 text-center text-slate-400'>
+                <TableCell colSpan={10} className='h-28 text-center text-slate-400'>
                   <div className='flex items-center justify-center gap-2'>
                     <span className='inline-block h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600' />
                     Cargando catálogo...
@@ -255,7 +257,7 @@ export default function ProductosPage() {
               </TableRow>
             ) : productosFiltrados.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className='h-28 text-center text-slate-400'>
+                <TableCell colSpan={10} className='h-28 text-center text-slate-400'>
                   {search
                     ? 'No se encontraron coincidencias.'
                     : 'No hay productos registrados. Haz clic en "Nuevo Producto" para empezar.'}
@@ -323,6 +325,10 @@ export default function ProductosPage() {
                     </TableCell>
 
                     {/* Acciones */}
+                    <TableCell className='text-right text-sm text-slate-600'>
+                      {p.tipo === 'B' && p.pesoUnitarioKg != null ? `${Number(p.pesoUnitarioKg).toFixed(3)} kg` : '—'}
+                    </TableCell>
+
                     <TableCell className='text-right'>
                       <div className='flex justify-end gap-1'>
                         <Button
@@ -564,6 +570,19 @@ export default function ProductosPage() {
             {/* ── Fila 5: Stock (solo para Bienes) ── */}
             {formData.tipo === 'B' && (
               <div className='grid grid-cols-1 gap-4 rounded-lg border border-blue-100 bg-blue-50/50 p-4 sm:grid-cols-2'>
+                <div className='space-y-1.5 sm:col-span-2'>
+                  <Label htmlFor='pesoUnitarioKg' className='text-blue-800'>Peso por unidad (kg)</Label>
+                  <Input
+                    id='pesoUnitarioKg'
+                    type='number'
+                    min='0.001'
+                    step='0.001'
+                    placeholder='Ej: 0.250'
+                    value={formData.pesoUnitarioKg ?? ''}
+                    onChange={(e) => set('pesoUnitarioKg', e.target.value === '' ? null : Number(e.target.value))}
+                  />
+                  <p className='text-[11px] text-slate-500'>Dato opcional por ahora; el despacho requerirá el peso para estimar la carga.</p>
+                </div>
                 <div className='space-y-1.5'>
                   <Label htmlFor='stockActual' className='text-blue-800'>
                     Stock Actual

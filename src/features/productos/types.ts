@@ -20,4 +20,6 @@ export interface Producto {
   afectoIgv?: boolean;
   stockActual?: number | null;
   stockMinimo?: number | null;
+  /** Peso por unidad en kilogramos; se usa para estimar las rutas de reparto. */
+  pesoUnitarioKg?: number | null;
 }

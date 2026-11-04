@@ -9,9 +9,12 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TransportistaRouteImport } from './routes/transportista'
 import { Route as TiendaRouteImport } from './routes/tienda'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RecursosRouteImport } from './routes/recursos'
+import { Route as MisPedidosRouteImport } from './routes/mis-pedidos'
+import { Route as LoginTransportistaRouteImport } from './routes/loginTransportista'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ClerkRouteRouteImport } from './routes/clerk/route'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
@@ -56,10 +59,16 @@ import { Route as AuthenticatedDashboardVentasPorFacturarRouteImport } from './r
 import { Route as AuthenticatedDashboardVentasPedidosTiendaRouteImport } from './routes/_authenticated/dashboard/ventas/pedidos-tienda'
 import { Route as AuthenticatedDashboardVentasNuevaRouteImport } from './routes/_authenticated/dashboard/ventas/nueva'
 import { Route as AuthenticatedDashboardVentasHistorialRouteImport } from './routes/_authenticated/dashboard/ventas/historial'
+import { Route as AuthenticatedDashboardLogisticaDespachosRouteImport } from './routes/_authenticated/dashboard/logistica/despachos'
 import { Route as AuthenticatedDashboardConfiguracionUsuariosRouteImport } from './routes/_authenticated/dashboard/configuracion/usuarios'
 import { Route as AuthenticatedDashboardConfiguracionPerfilRouteImport } from './routes/_authenticated/dashboard/configuracion/perfil'
 import { Route as AuthenticatedDashboardConfiguracionCuentasBancariasRouteImport } from './routes/_authenticated/dashboard/configuracion/cuentas-bancarias'
 
+const TransportistaRoute = TransportistaRouteImport.update({
+  id: '/transportista',
+  path: '/transportista',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TiendaRoute = TiendaRouteImport.update({
   id: '/tienda',
   path: '/tienda',
@@ -73,6 +82,16 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const RecursosRoute = RecursosRouteImport.update({
   id: '/recursos',
   path: '/recursos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MisPedidosRoute = MisPedidosRouteImport.update({
+  id: '/mis-pedidos',
+  path: '/mis-pedidos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginTransportistaRoute = LoginTransportistaRouteImport.update({
+  id: '/loginTransportista',
+  path: '/loginTransportista',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -314,6 +333,12 @@ const AuthenticatedDashboardVentasHistorialRoute =
     path: '/dashboard/ventas/historial',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardLogisticaDespachosRoute =
+  AuthenticatedDashboardLogisticaDespachosRouteImport.update({
+    id: '/dashboard/logistica/despachos',
+    path: '/dashboard/logistica/despachos',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDashboardConfiguracionUsuariosRoute =
   AuthenticatedDashboardConfiguracionUsuariosRouteImport.update({
     id: '/dashboard/configuracion/usuarios',
@@ -337,9 +362,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/clerk': typeof ClerkAuthenticatedRouteRouteWithChildren
   '/login': typeof LoginRoute
+  '/loginTransportista': typeof LoginTransportistaRoute
+  '/mis-pedidos': typeof MisPedidosRoute
   '/recursos': typeof RecursosRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tienda': typeof TiendaRoute
+  '/transportista': typeof TransportistaRoute
   '/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
   '/forgot-password': typeof authForgotPasswordRoute
   '/otp': typeof authOtpRoute
@@ -377,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/configuracion/cuentas-bancarias': typeof AuthenticatedDashboardConfiguracionCuentasBancariasRoute
   '/dashboard/configuracion/perfil': typeof AuthenticatedDashboardConfiguracionPerfilRoute
   '/dashboard/configuracion/usuarios': typeof AuthenticatedDashboardConfiguracionUsuariosRoute
+  '/dashboard/logistica/despachos': typeof AuthenticatedDashboardLogisticaDespachosRoute
   '/dashboard/ventas/historial': typeof AuthenticatedDashboardVentasHistorialRoute
   '/dashboard/ventas/nueva': typeof AuthenticatedDashboardVentasNuevaRoute
   '/dashboard/ventas/pedidos-tienda': typeof AuthenticatedDashboardVentasPedidosTiendaRoute
@@ -386,9 +415,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clerk': typeof ClerkAuthenticatedRouteRouteWithChildren
   '/login': typeof LoginRoute
+  '/loginTransportista': typeof LoginTransportistaRoute
+  '/mis-pedidos': typeof MisPedidosRoute
   '/recursos': typeof RecursosRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tienda': typeof TiendaRoute
+  '/transportista': typeof TransportistaRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/otp': typeof authOtpRoute
   '/sign-in': typeof authSignInRoute
@@ -425,6 +457,7 @@ export interface FileRoutesByTo {
   '/dashboard/configuracion/cuentas-bancarias': typeof AuthenticatedDashboardConfiguracionCuentasBancariasRoute
   '/dashboard/configuracion/perfil': typeof AuthenticatedDashboardConfiguracionPerfilRoute
   '/dashboard/configuracion/usuarios': typeof AuthenticatedDashboardConfiguracionUsuariosRoute
+  '/dashboard/logistica/despachos': typeof AuthenticatedDashboardLogisticaDespachosRoute
   '/dashboard/ventas/historial': typeof AuthenticatedDashboardVentasHistorialRoute
   '/dashboard/ventas/nueva': typeof AuthenticatedDashboardVentasNuevaRoute
   '/dashboard/ventas/pedidos-tienda': typeof AuthenticatedDashboardVentasPedidosTiendaRoute
@@ -436,9 +469,12 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/clerk': typeof ClerkRouteRouteWithChildren
   '/login': typeof LoginRoute
+  '/loginTransportista': typeof LoginTransportistaRoute
+  '/mis-pedidos': typeof MisPedidosRoute
   '/recursos': typeof RecursosRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tienda': typeof TiendaRoute
+  '/transportista': typeof TransportistaRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
   '/clerk/(auth)': typeof ClerkauthRouteRouteWithChildren
   '/clerk/_authenticated': typeof ClerkAuthenticatedRouteRouteWithChildren
@@ -478,6 +514,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/configuracion/cuentas-bancarias': typeof AuthenticatedDashboardConfiguracionCuentasBancariasRoute
   '/_authenticated/dashboard/configuracion/perfil': typeof AuthenticatedDashboardConfiguracionPerfilRoute
   '/_authenticated/dashboard/configuracion/usuarios': typeof AuthenticatedDashboardConfiguracionUsuariosRoute
+  '/_authenticated/dashboard/logistica/despachos': typeof AuthenticatedDashboardLogisticaDespachosRoute
   '/_authenticated/dashboard/ventas/historial': typeof AuthenticatedDashboardVentasHistorialRoute
   '/_authenticated/dashboard/ventas/nueva': typeof AuthenticatedDashboardVentasNuevaRoute
   '/_authenticated/dashboard/ventas/pedidos-tienda': typeof AuthenticatedDashboardVentasPedidosTiendaRoute
@@ -489,9 +526,12 @@ export interface FileRouteTypes {
     | '/'
     | '/clerk'
     | '/login'
+    | '/loginTransportista'
+    | '/mis-pedidos'
     | '/recursos'
     | '/reset-password'
     | '/tienda'
+    | '/transportista'
     | '/settings'
     | '/forgot-password'
     | '/otp'
@@ -529,6 +569,7 @@ export interface FileRouteTypes {
     | '/dashboard/configuracion/cuentas-bancarias'
     | '/dashboard/configuracion/perfil'
     | '/dashboard/configuracion/usuarios'
+    | '/dashboard/logistica/despachos'
     | '/dashboard/ventas/historial'
     | '/dashboard/ventas/nueva'
     | '/dashboard/ventas/pedidos-tienda'
@@ -538,9 +579,12 @@ export interface FileRouteTypes {
     | '/'
     | '/clerk'
     | '/login'
+    | '/loginTransportista'
+    | '/mis-pedidos'
     | '/recursos'
     | '/reset-password'
     | '/tienda'
+    | '/transportista'
     | '/forgot-password'
     | '/otp'
     | '/sign-in'
@@ -577,6 +621,7 @@ export interface FileRouteTypes {
     | '/dashboard/configuracion/cuentas-bancarias'
     | '/dashboard/configuracion/perfil'
     | '/dashboard/configuracion/usuarios'
+    | '/dashboard/logistica/despachos'
     | '/dashboard/ventas/historial'
     | '/dashboard/ventas/nueva'
     | '/dashboard/ventas/pedidos-tienda'
@@ -587,9 +632,12 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/clerk'
     | '/login'
+    | '/loginTransportista'
+    | '/mis-pedidos'
     | '/recursos'
     | '/reset-password'
     | '/tienda'
+    | '/transportista'
     | '/_authenticated/settings'
     | '/clerk/(auth)'
     | '/clerk/_authenticated'
@@ -629,6 +677,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/configuracion/cuentas-bancarias'
     | '/_authenticated/dashboard/configuracion/perfil'
     | '/_authenticated/dashboard/configuracion/usuarios'
+    | '/_authenticated/dashboard/logistica/despachos'
     | '/_authenticated/dashboard/ventas/historial'
     | '/_authenticated/dashboard/ventas/nueva'
     | '/_authenticated/dashboard/ventas/pedidos-tienda'
@@ -640,9 +689,12 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ClerkRouteRoute: typeof ClerkRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
+  LoginTransportistaRoute: typeof LoginTransportistaRoute
+  MisPedidosRoute: typeof MisPedidosRoute
   RecursosRoute: typeof RecursosRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TiendaRoute: typeof TiendaRoute
+  TransportistaRoute: typeof TransportistaRoute
   authForgotPasswordRoute: typeof authForgotPasswordRoute
   authOtpRoute: typeof authOtpRoute
   authSignInRoute: typeof authSignInRoute
@@ -657,6 +709,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/transportista': {
+      id: '/transportista'
+      path: '/transportista'
+      fullPath: '/transportista'
+      preLoaderRoute: typeof TransportistaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tienda': {
       id: '/tienda'
       path: '/tienda'
@@ -676,6 +735,20 @@ declare module '@tanstack/react-router' {
       path: '/recursos'
       fullPath: '/recursos'
       preLoaderRoute: typeof RecursosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mis-pedidos': {
+      id: '/mis-pedidos'
+      path: '/mis-pedidos'
+      fullPath: '/mis-pedidos'
+      preLoaderRoute: typeof MisPedidosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/loginTransportista': {
+      id: '/loginTransportista'
+      path: '/loginTransportista'
+      fullPath: '/loginTransportista'
+      preLoaderRoute: typeof LoginTransportistaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -986,6 +1059,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardVentasHistorialRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/logistica/despachos': {
+      id: '/_authenticated/dashboard/logistica/despachos'
+      path: '/dashboard/logistica/despachos'
+      fullPath: '/dashboard/logistica/despachos'
+      preLoaderRoute: typeof AuthenticatedDashboardLogisticaDespachosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/dashboard/configuracion/usuarios': {
       id: '/_authenticated/dashboard/configuracion/usuarios'
       path: '/dashboard/configuracion/usuarios'
@@ -1053,6 +1133,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardConfiguracionCuentasBancariasRoute: typeof AuthenticatedDashboardConfiguracionCuentasBancariasRoute
   AuthenticatedDashboardConfiguracionPerfilRoute: typeof AuthenticatedDashboardConfiguracionPerfilRoute
   AuthenticatedDashboardConfiguracionUsuariosRoute: typeof AuthenticatedDashboardConfiguracionUsuariosRoute
+  AuthenticatedDashboardLogisticaDespachosRoute: typeof AuthenticatedDashboardLogisticaDespachosRoute
   AuthenticatedDashboardVentasHistorialRoute: typeof AuthenticatedDashboardVentasHistorialRoute
   AuthenticatedDashboardVentasNuevaRoute: typeof AuthenticatedDashboardVentasNuevaRoute
   AuthenticatedDashboardVentasPedidosTiendaRoute: typeof AuthenticatedDashboardVentasPedidosTiendaRoute
@@ -1084,6 +1165,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedDashboardConfiguracionPerfilRoute,
   AuthenticatedDashboardConfiguracionUsuariosRoute:
     AuthenticatedDashboardConfiguracionUsuariosRoute,
+  AuthenticatedDashboardLogisticaDespachosRoute:
+    AuthenticatedDashboardLogisticaDespachosRoute,
   AuthenticatedDashboardVentasHistorialRoute:
     AuthenticatedDashboardVentasHistorialRoute,
   AuthenticatedDashboardVentasNuevaRoute:
@@ -1145,9 +1228,12 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ClerkRouteRoute: ClerkRouteRouteWithChildren,
   LoginRoute: LoginRoute,
+  LoginTransportistaRoute: LoginTransportistaRoute,
+  MisPedidosRoute: MisPedidosRoute,
   RecursosRoute: RecursosRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TiendaRoute: TiendaRoute,
+  TransportistaRoute: TransportistaRoute,
   authForgotPasswordRoute: authForgotPasswordRoute,
   authOtpRoute: authOtpRoute,
   authSignInRoute: authSignInRoute,

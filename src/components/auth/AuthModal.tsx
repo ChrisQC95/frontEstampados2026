@@ -18,6 +18,7 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, ty
 import { auth } from "@/lib/firebase";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import { responseErrorMessage } from "@/lib/response-error";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ interface AuthModalProps {
   loginDescription?: string;
   registerDescription?: string;
   authEndpoint?: string;
+  onAuthenticated?: (user: SyncedUser) => void;
 }
 
 type SyncedUser = {
@@ -80,6 +82,7 @@ export function AuthModal({
   loginDescription = "Ingresa con tu cuenta de cliente para continuar.",
   registerDescription = "Crea tu cuenta de cliente para comprar en la tienda.",
   authEndpoint = "/api/auth/tienda/login",
+  onAuthenticated,
 }: AuthModalProps) {
   const { resetPassword, setDbUser } = useAuth();
   const [activeTab, setActiveTab] = useState<"login" | "register">(defaultTab);
@@ -127,19 +130,28 @@ export function AuthModal({
 
   const syncUserWithBackend = async (firebaseUser: User): Promise<SyncedUser> => {
     const token = await firebaseUser.getIdToken();
-    const response = await fetch(`${API_URL}${authEndpoint}`, {
+    const body = JSON.stringify({
+      nombre: firebaseUser.displayName || firebaseUser.email || "",
+    });
+    const postLogin = (endpoint: string) => fetch(`${API_URL}${endpoint}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({
-        nombre: firebaseUser.displayName || firebaseUser.email || "",
-      }),
+      body,
     });
 
+    // Ecommerce uses its own idempotent endpoint: it validates an existing
+    // CLIENTE_TIENDA account or provisions a new Firebase account as role 91.
+    const response = await postLogin(authEndpoint);
+
     if (!response.ok) {
-      throw new Error("No se pudo validar tu cuenta con el servidor.");
+      throw new Error(await responseErrorMessage(
+        response,
+        "No se pudo validar tu cuenta con el servidor",
+        "El backend rechazó el acceso (403) y no devolvió el motivo. Revisa la respuesta o el log del backend.",
+      ));
     }
 
     return response.json();
@@ -167,6 +179,7 @@ export function AuthModal({
 
       persistRememberedEmail();
       setDbUser(userData);
+      onAuthenticated?.(userData);
       toast.success(successMessage);
       onClose();
     } catch (error) {

@@ -17,6 +17,7 @@ import {
   Landmark,
   ShieldCheck,
   Images,
+  Route as RouteIcon,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -86,6 +87,11 @@ export const sidebarData: SidebarData = {
           title: 'Conductores',
           url: '/dashboard/conductores',
           icon: IdCard,
+        },
+        {
+          title: 'Despachos y rutas',
+          url: '/dashboard/logistica/despachos',
+          icon: RouteIcon,
         },
         {
           title: 'Mockups',

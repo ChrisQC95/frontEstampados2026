@@ -23,12 +23,14 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { auth } from '@/lib/firebase'
+import { responseErrorMessage } from '@/lib/response-error'
 import { useAuth } from '@/context/AuthContext'
 
 const API_URL = import.meta.env.VITE_API_URL
 const REMEMBER_EMAIL_KEY = 'sabiduria_login_sistema_email'
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const CLIENTE_TIENDA = 'CLIENTE_TIENDA'
+const TRANSPORTISTA = 'TRANSPORTISTA'
 
 type Rol = {
   id: number
@@ -83,7 +85,11 @@ async function syncUserWithBackend(firebaseUser: User): Promise<LoginUser> {
   })
 
   if (!response.ok) {
-    throw new Error('Tu cuenta existe en Firebase, pero no está autorizada en el sistema.')
+    throw new Error(await responseErrorMessage(
+      response,
+      'Tu cuenta existe en Firebase, pero no está autorizada en el sistema',
+      'El backend rechazó el acceso al sistema (403), pero no devolvió el motivo. Revisa la respuesta o el log del backend.',
+    ))
   }
 
   return response.json()
@@ -111,7 +117,7 @@ export default function LoginSistema() {
     fetchSystemRoles()
       .then((data) => {
         if (!mounted) return
-        setRoles(data.filter((rol) => rol.activo && rol.codigo !== CLIENTE_TIENDA))
+        setRoles(data.filter((rol) => rol.activo && rol.codigo !== CLIENTE_TIENDA && rol.codigo !== TRANSPORTISTA))
         setRolesError(null)
       })
       .catch((error) => {
@@ -132,6 +138,11 @@ export default function LoginSistema() {
 
     if (dbUser.rol?.codigo === CLIENTE_TIENDA) {
       navigate({ to: '/tienda' })
+      return
+    }
+
+    if (dbUser.rol?.codigo === TRANSPORTISTA) {
+      navigate({ to: '/transportista' })
       return
     }
 

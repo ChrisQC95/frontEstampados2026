@@ -40,6 +40,12 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+class ApiResponseError extends Error {
+  constructor(readonly status: number) {
+    super(`Solicitud rechazada por el servidor: ${status}`);
+  }
+}
+
 async function fetchJsonWithToken<T>(url: string, token: string): Promise<T> {
   const response = await fetch(url, {
     headers: {
@@ -49,7 +55,7 @@ async function fetchJsonWithToken<T>(url: string, token: string): Promise<T> {
   });
 
   if (!response.ok) {
-    throw new Error(`Solicitud rechazada por el servidor: ${response.status}`);
+    throw new ApiResponseError(response.status);
   }
 
   return response.json();
@@ -121,11 +127,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
           setEmpresaPerfil(null);
         }
-      } catch {
-        await firebaseSignOut(auth);
-        setUser(null);
+      } catch (error) {
         setDbUser(null);
         setEmpresaPerfil(null);
+
+        // Firebase account creation happens before its application user row.
+        // Keep that Firebase session alive so AuthModal can provision it via
+        // /api/auth/tienda/login instead of racing it with an automatic sign-out.
+        if (error instanceof ApiResponseError && error.status === 404) {
+          return;
+        }
+
+        await firebaseSignOut(auth);
+        setUser(null);
       } finally {
         setLoading(false);
       }

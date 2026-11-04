@@ -41,11 +41,26 @@ async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> 
     if (response.status === 503) {
       message = 'Firebase Admin no está configurado en el backend. Configura las credenciales del servidor para crear usuarios.'
     }
+    if (response.status === 409) {
+      message = 'Ese correo ya está registrado. Busca la cuenta en Usuarios y asígnale el rol TRANSPORTISTA en lugar de crearla otra vez.'
+    }
+    if (response.status === 502 && !errorBodyMessage(text)) {
+      message = 'Firebase no pudo completar el alta. Revisa el log del backend; si la cuenta ya existe en Firebase Authentication, vuelve a intentar para que se vincule al sistema.'
+    }
 
     throw new Error(message || `Error HTTP ${response.status}`)
   }
 
   return response.json() as Promise<T>
+}
+
+function errorBodyMessage(text: string): boolean {
+  try {
+    const body = JSON.parse(text) as { message?: string; detail?: string }
+    return Boolean(body.message || body.detail)
+  } catch {
+    return false
+  }
 }
 
 export const getRoles = async (): Promise<Rol[]> => {
