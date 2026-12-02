@@ -22,6 +22,7 @@ import {
   ScrollText,
   ShoppingBag,
   TrendingUp,
+  Truck,
   Users,
 } from 'lucide-react'
 import {
@@ -95,7 +96,39 @@ interface ReportePedidosTienda {
   productosMasSolicitados: ProductoTiendaSolicitado[]
 }
 
-type ReportTab = 'comprobantes' | 'productos' | 'tienda'
+interface EntregasPorPeriodo {
+  periodo: string
+  cantidadEntregas: number
+}
+
+interface SatisfaccionPorPeriodo {
+  periodo: string
+  puntuacionTotal: number
+  cantidadCalificaciones: number
+}
+
+interface IncidenciasPorPeriodo {
+  periodo: string
+  pedidosConIncidencia: number
+  pedidosReprogramados: number
+}
+
+interface DesempenoEntregas {
+  pedidosAsignados: number
+  entregasCompletadas: number
+  cantidadCalificaciones: number
+  satisfaccionPromedio: number | null
+  tasaRespuesta: number | null
+  pedidosConIncidencia: number
+  porcentajePedidosConIncidencia: number | null
+  pedidosReprogramados: number
+  porcentajePedidosReprogramados: number | null
+  entregasPorPeriodo: EntregasPorPeriodo[]
+  satisfaccionPorPeriodo: SatisfaccionPorPeriodo[]
+  excepcionesPorPeriodo: IncidenciasPorPeriodo[]
+}
+
+type ReportTab = 'comprobantes' | 'productos' | 'tienda' | 'desempeno'
 
 const REPORT_COLORS = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#f43f5e', '#06b6d4']
 
@@ -123,8 +156,11 @@ export function Dashboard() {
   const [ventasPorComprobante, setVentasPorComprobante] = useState<VentaPorComprobante[]>([])
   const [ventasPorProducto, setVentasPorProducto] = useState<VentaPorProducto[]>([])
   const [reportePedidosTienda, setReportePedidosTienda] = useState<ReportePedidosTienda | null>(null)
+  const [desempenoEntregas, setDesempenoEntregas] = useState<DesempenoEntregas | null>(null)
   const [reportesLoading, setReportesLoading] = useState(true)
   const [reportesError, setReportesError] = useState(false)
+  const [reportesLogisticaLoading, setReportesLogisticaLoading] = useState(true)
+  const [reportesLogisticaError, setReportesLogisticaError] = useState(false)
 
   useEffect(() => {
     if (!dbUser?.id) return
@@ -188,10 +224,40 @@ export function Dashboard() {
     return () => { active = false }
   }, [dbUser?.id])
 
+  useEffect(() => {
+    if (!dbUser?.id) return
+    let active = true
+
+    const fetchLogisticsReports = async () => {
+      setReportesLogisticaLoading(true)
+      setReportesLogisticaError(false)
+      try {
+        const token = await auth.currentUser?.getIdToken()
+        const headers = { Authorization: `Bearer ${token}` }
+        const baseUrl = `${import.meta.env.VITE_API_URL}/api/dashboard/reportes`
+        const response = await fetch(`${baseUrl}/desempeno-entregas?usuarioId=${dbUser.id}`, { headers })
+        if (!response.ok) throw new Error('No se pudo cargar el reporte de logística')
+        const reporte = await response.json() as DesempenoEntregas
+        if (!active) return
+        setDesempenoEntregas(reporte)
+      } catch {
+        if (!active) return
+        setReportesLogisticaError(true)
+        toast.error('No se pudo cargar el reporte de desempeño de entregas')
+      } finally {
+        if (active) setReportesLogisticaLoading(false)
+      }
+    }
+
+    void fetchLogisticsReports()
+    return () => { active = false }
+  }, [dbUser?.id])
+
   const reportTabs: { id: ReportTab; label: string; icon: typeof PieChartIcon }[] = [
     { id: 'comprobantes', label: 'Ventas por comprobante', icon: PieChartIcon },
     { id: 'productos', label: 'Top Productos', icon: BarChart3 },
     { id: 'tienda', label: 'Métricas de Tienda', icon: ShoppingBag },
+    { id: 'desempeno', label: 'Desempeño de entregas', icon: Truck },
   ]
 
   const pedidosPorEstado = reportePedidosTienda?.pedidosPorEstado ?? []
@@ -199,6 +265,16 @@ export function Dashboard() {
   const topProductos = ventasPorProducto.slice(0, 10)
   const totalPedidosTienda = pedidosPorEstado.reduce((total, pedido) => total + pedido.cantidadPedidos, 0)
   const montoPedidosTienda = pedidosPorEstado.reduce((total, pedido) => total + pedido.montoPedidos, 0)
+  const entregasPorPeriodo = desempenoEntregas?.entregasPorPeriodo ?? []
+  const satisfaccionPorPeriodo = desempenoEntregas?.satisfaccionPorPeriodo ?? []
+  const excepcionesPorPeriodo = desempenoEntregas?.excepcionesPorPeriodo ?? []
+  const reporteLogisticaActivo = activeReportTab === 'desempeno'
+  const activeReportLoading = reporteLogisticaActivo ? reportesLogisticaLoading : reportesLoading
+  const activeReportError = reporteLogisticaActivo ? reportesLogisticaError : reportesError
+  const activeReportHasData = activeReportTab === 'comprobantes' ? ventasPorComprobante.length > 0 :
+    activeReportTab === 'productos' ? ventasPorProducto.length > 0 :
+      activeReportTab === 'tienda' ? pedidosPorEstado.length > 0 || productosTienda.length > 0 :
+        activeReportTab === 'desempeno' ? Boolean(desempenoEntregas && (desempenoEntregas.pedidosAsignados || desempenoEntregas.entregasCompletadas || desempenoEntregas.cantidadCalificaciones || desempenoEntregas.pedidosConIncidencia || desempenoEntregas.pedidosReprogramados)) : false
 
   const downloadActiveReport = () => {
     try {
@@ -237,6 +313,27 @@ export function Dashboard() {
         return
       }
 
+      if (activeReportTab === 'desempeno') {
+        if (!desempenoEntregas) return
+        XLSX.utils.book_append_sheet(workbook, exportSheet([{
+          pedidos_asignados: desempenoEntregas.pedidosAsignados,
+          entregas_completadas: desempenoEntregas.entregasCompletadas,
+          cantidad_calificaciones: desempenoEntregas.cantidadCalificaciones,
+          satisfaccion_promedio: desempenoEntregas.satisfaccionPromedio,
+          tasa_respuesta_porcentaje: desempenoEntregas.tasaRespuesta,
+          pedidos_con_incidencia: desempenoEntregas.pedidosConIncidencia,
+          porcentaje_con_incidencia: desempenoEntregas.porcentajePedidosConIncidencia,
+          pedidos_reprogramados: desempenoEntregas.pedidosReprogramados,
+          porcentaje_reprogramados: desempenoEntregas.porcentajePedidosReprogramados,
+          denominador_porcentajes: 'Pedidos asignados',
+        }]), 'Resumen')
+        if (entregasPorPeriodo.length) XLSX.utils.book_append_sheet(workbook, exportSheet(entregasPorPeriodo.map((row) => ({ periodo: row.periodo, entregas_completadas: Number(row.cantidadEntregas) }))), 'Entregas_mes')
+        if (satisfaccionPorPeriodo.length) XLSX.utils.book_append_sheet(workbook, exportSheet(satisfaccionPorPeriodo.map((row) => ({ periodo: row.periodo, satisfaccion_promedio: Number(row.cantidadCalificaciones) ? Number(row.puntuacionTotal) / Number(row.cantidadCalificaciones) : null, cantidad_calificaciones: Number(row.cantidadCalificaciones) }))), 'Satisfaccion_mes')
+        if (excepcionesPorPeriodo.length) XLSX.utils.book_append_sheet(workbook, exportSheet(excepcionesPorPeriodo.map((row) => ({ periodo: row.periodo, pedidos_con_incidencia: Number(row.pedidosConIncidencia), pedidos_reprogramados: Number(row.pedidosReprogramados) }))), 'Excepciones_mes')
+        XLSX.writeFile(workbook, `reporte_desempeno_entregas_${exportDate}.xlsx`)
+        toast.success('Reporte de desempeño de entregas descargado')
+        return
+      }
       if (!pedidosPorEstado.length && !productosTienda.length) return
       if (pedidosPorEstado.length) {
         XLSX.utils.book_append_sheet(workbook, exportSheet(
@@ -345,10 +442,10 @@ export function Dashboard() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Explora tus datos</p>
                 <h2 id="reportes-title" className="mt-1 text-xl font-semibold tracking-tight">Reportes analíticos</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Ventas, productos y pedidos online para analizar el rendimiento del negocio.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Ventas, tienda y desempeño de entregas para analizar el rendimiento del negocio.</p>
               </div>
 
-              <div role="tablist" aria-label="Reportes analíticos" className="grid grid-cols-1 gap-2 rounded-2xl border bg-muted/30 p-2 sm:grid-cols-3">
+              <div role="tablist" aria-label="Reportes analíticos" className="grid grid-cols-1 gap-2 rounded-2xl border bg-muted/30 p-2 sm:grid-cols-2 xl:grid-cols-4">
                 {reportTabs.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
@@ -370,21 +467,19 @@ export function Dashboard() {
                       {activeReportTab === 'comprobantes' && 'Ingresos por tipo de comprobante'}
                       {activeReportTab === 'productos' && 'Productos con mayores ventas'}
                       {activeReportTab === 'tienda' && 'Actividad de pedidos de tienda'}
+                      {activeReportTab === 'desempeno' && 'Desempeño de entregas'}
                     </CardTitle>
                     <CardDescription>
                       {activeReportTab === 'comprobantes' && 'Participación de cada comprobante en los ingresos registrados.'}
                       {activeReportTab === 'productos' && 'Ranking por monto vendido; incluye unidades y categoría.'}
                       {activeReportTab === 'tienda' && 'Pedidos por estado y productos online más solicitados.'}
+                      {activeReportTab === 'desempeno' && 'Entregas, satisfacción y respuesta de clientes, además de incidencias y reprogramaciones.'}
                     </CardDescription>
                   </div>
                   <button
                     type="button"
                     onClick={downloadActiveReport}
-                    disabled={reportesLoading || reportesError || (
-                      activeReportTab === 'comprobantes' ? ventasPorComprobante.length === 0 :
-                        activeReportTab === 'productos' ? ventasPorProducto.length === 0 :
-                          pedidosPorEstado.length === 0 && productosTienda.length === 0
-                    )}
+                    disabled={activeReportLoading || activeReportError || !activeReportHasData}
                     className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
                     title="Descargar el reporte Excel para Power BI"
                   >
@@ -392,11 +487,11 @@ export function Dashboard() {
                   </button>
                 </CardHeader>
                 <CardContent className="p-4 sm:p-6">
-                  {reportesLoading ? (
+                  {activeReportLoading ? (
                     <div className="flex h-72 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
                       <Loader2 className="h-7 w-7 animate-spin text-primary" />Obteniendo datos de reportes...
                     </div>
-                  ) : reportesError ? (
+                  ) : activeReportError ? (
                     <div className="flex h-64 flex-col items-center justify-center gap-2 text-center">
                       <p className="font-medium">No se pudieron cargar los reportes.</p>
                       <p className="text-sm text-muted-foreground">Revisa la conexión con el servidor e inténtalo nuevamente recargando la vista.</p>
@@ -492,7 +587,32 @@ export function Dashboard() {
                           </div>
                         </div>
                       )}
-                    </>
+
+                      {activeReportTab === 'desempeno' && (
+                        !desempenoEntregas ? <EmptyReport>No hay datos de entregas disponibles para este reporte.</EmptyReport> :
+                          <div className="space-y-6">
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                              <div className="rounded-xl border bg-muted/20 p-4"><p className="text-xs font-medium text-muted-foreground">Entregas completadas</p><p className="mt-2 text-2xl font-bold">{Number(desempenoEntregas.entregasCompletadas).toLocaleString('es-PE')}</p></div>
+                              <div className="rounded-xl border bg-muted/20 p-4"><p className="text-xs font-medium text-muted-foreground">Satisfacción promedio</p><p className="mt-2 text-2xl font-bold">{desempenoEntregas.satisfaccionPromedio === null ? 'Sin calificaciones' : `${Number(desempenoEntregas.satisfaccionPromedio).toFixed(2)} / 5`}</p><p className="mt-1 text-xs text-muted-foreground">{Number(desempenoEntregas.cantidadCalificaciones).toLocaleString('es-PE')} calificaciones</p></div>
+                              <div className="rounded-xl border bg-muted/20 p-4"><p className="text-xs font-medium text-muted-foreground">Tasa de respuesta</p><p className="mt-2 text-2xl font-bold">{desempenoEntregas.tasaRespuesta === null ? 'Sin entregas' : `${Number(desempenoEntregas.tasaRespuesta).toFixed(1)}%`}</p><p className="mt-1 text-xs text-muted-foreground">Calificaciones sobre entregas completadas</p></div>
+                              <div className="rounded-xl border bg-muted/20 p-4"><p className="text-xs font-medium text-muted-foreground">Incidencias / reprogramaciones</p><p className="mt-2 text-lg font-bold">{Number(desempenoEntregas.pedidosConIncidencia).toLocaleString('es-PE')} incidencias · {Number(desempenoEntregas.pedidosReprogramados).toLocaleString('es-PE')} reprogramados</p><p className="mt-1 text-xs text-muted-foreground">{desempenoEntregas.porcentajePedidosConIncidencia === null ? '—' : `${Number(desempenoEntregas.porcentajePedidosConIncidencia).toFixed(1)}%`} y {desempenoEntregas.porcentajePedidosReprogramados === null ? '—' : `${Number(desempenoEntregas.porcentajePedidosReprogramados).toFixed(1)}%`} de {Number(desempenoEntregas.pedidosAsignados).toLocaleString('es-PE')} pedidos asignados</p></div>
+                            </div>
+                            <div className="grid gap-6 xl:grid-cols-2">
+                              <div>
+                                <h3 className="mb-3 text-sm font-semibold">Entregas completadas por mes</h3>
+                                {entregasPorPeriodo.length === 0 ? <EmptyReport>No hay entregas completadas por período.</EmptyReport> : <div className="h-72 min-w-0"><ResponsiveContainer width="100%" height="100%"><BarChart data={entregasPorPeriodo} margin={{ top: 8, right: 12, left: -18, bottom: 8 }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="periodo" tick={{ fontSize: 11 }} /><YAxis allowDecimals={false} /><Tooltip formatter={(value) => Number(value ?? 0).toLocaleString('es-PE')} /><Bar dataKey="cantidadEntregas" name="Entregas completadas" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={48} /></BarChart></ResponsiveContainer></div>}
+                              </div>
+                              <div>
+                                <h3 className="mb-3 text-sm font-semibold">Satisfacción por mes</h3>
+                                {satisfaccionPorPeriodo.length === 0 ? <EmptyReport>Aún no hay calificaciones de entregas.</EmptyReport> : <div className="h-72 min-w-0"><ResponsiveContainer width="100%" height="100%"><BarChart data={satisfaccionPorPeriodo.map((row) => ({ ...row, promedio: Number(row.cantidadCalificaciones) ? Number(row.puntuacionTotal) / Number(row.cantidadCalificaciones) : 0 }))} margin={{ top: 8, right: 12, left: -18, bottom: 8 }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="periodo" tick={{ fontSize: 11 }} /><YAxis domain={[0, 5]} allowDecimals /><Tooltip formatter={(value) => `${Number(value ?? 0).toFixed(2)} / 5`} /><Bar dataKey="promedio" name="Satisfacción promedio" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={48} /></BarChart></ResponsiveContainer></div>}
+                              </div>
+                            </div>
+                            <div>
+                              <h3 className="mb-3 text-sm font-semibold">Incidencias y reprogramaciones por mes</h3>
+                              {excepcionesPorPeriodo.length === 0 ? <EmptyReport>No hay incidencias ni reprogramaciones registradas.</EmptyReport> : <div className="h-72 min-w-0"><ResponsiveContainer width="100%" height="100%"><BarChart data={excepcionesPorPeriodo} margin={{ top: 8, right: 12, left: -18, bottom: 8 }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="periodo" tick={{ fontSize: 11 }} /><YAxis allowDecimals={false} /><Tooltip formatter={(value) => Number(value ?? 0).toLocaleString('es-PE')} /><Legend /><Bar dataKey="pedidosConIncidencia" name="Pedidos con incidencia" fill="#f43f5e" radius={[6, 6, 0, 0]} /><Bar dataKey="pedidosReprogramados" name="Pedidos reprogramados" fill="#8b5cf6" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>}
+                            </div>
+                          </div>
+                      )}                    </>
                   )}
                 </CardContent>
               </Card>

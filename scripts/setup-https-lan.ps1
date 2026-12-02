@@ -6,7 +6,25 @@ $ErrorActionPreference = 'Stop'
 
 $mkcert = Get-Command mkcert -ErrorAction SilentlyContinue
 if (-not $mkcert) {
-    throw 'mkcert no está instalado. Instálalo con: choco install mkcert'
+    throw 'mkcert no está instalado o no está en PATH. Instálalo y abre una nueva ventana de PowerShell.'
+}
+
+# PowerShell puede convertir el stderr informativo de programas nativos en
+# NativeCommandError. mkcert imprime mensajes normales por stderr en algunas
+# versiones, así que capturamos su salida y comprobamos el código de salida.
+function Invoke-Mkcert {
+    param([Parameter(Mandatory)][string[]]$Arguments)
+
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $output = & $mkcert.Source @Arguments 2>&1
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+
+    [pscustomobject]@{ Output = @($output); ExitCode = $exitCode }
 }
 
 $lanIp = $IpAddress
@@ -34,20 +52,24 @@ New-Item -ItemType Directory -Force -Path $certificateDirectory | Out-Null
 
 Push-Location $clientDirectory
 try {
-    $installOutput = & $mkcert.Source -install 2>&1
-    if ($LASTEXITCODE -ne 0) {
+    $installResult = Invoke-Mkcert -Arguments @('-install')
+    if ($installResult.ExitCode -ne 0) {
         Write-Warning 'mkcert no pudo registrar la CA en todos los almacenes (el almacén Java puede requerir permisos adicionales). La cámara del iPhone usa la CA que se instalará en iOS; continuaré con el certificado.'
     } else {
-        $installOutput | ForEach-Object { Write-Host $_ }
+        $installResult.Output | ForEach-Object { Write-Host $_ }
     }
 
-    & $mkcert.Source `
-        -cert-file (Join-Path $certificateDirectory 'dev-cert.pem') `
-        -key-file (Join-Path $certificateDirectory 'dev-key.pem') `
-        $lanIp localhost 127.0.0.1
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo generar el certificado para la IP local.' }
+    $certificateResult = Invoke-Mkcert -Arguments @(
+        '-cert-file', (Join-Path $certificateDirectory 'dev-cert.pem'),
+        '-key-file', (Join-Path $certificateDirectory 'dev-key.pem'),
+        $lanIp, 'localhost', '127.0.0.1'
+    )
+    $certificateResult.Output | ForEach-Object { Write-Host $_ }
+    if ($certificateResult.ExitCode -ne 0) { throw 'No se pudo generar el certificado para la IP local.' }
 
-    $caDirectory = (& $mkcert.Source -CAROOT).Trim()
+    $caResult = Invoke-Mkcert -Arguments @('-CAROOT')
+    if ($caResult.ExitCode -ne 0) { throw 'No se pudo localizar la autoridad certificadora de mkcert.' }
+    $caDirectory = ($caResult.Output -join [Environment]::NewLine).Trim()
     Write-Host "Certificado HTTPS creado para $lanIp."
     Write-Host "Copia SOLO este certificado público al iPhone: $(Join-Path $caDirectory 'rootCA.pem')"
     Write-Host 'No copies rootCA-key.pem: es la clave privada de la CA.'
