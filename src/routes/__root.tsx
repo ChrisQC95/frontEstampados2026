@@ -7,6 +7,7 @@ import { NavigationProgress } from '@/components/navigation-progress'
 import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 import { AuthProvider } from '@/context/AuthContext'
+import { TwoFactorGate } from '@/components/auth/TwoFactorGate'
 import { GlobalConfirm } from '@/components/global-confirm'
 
 export const Route = createRootRouteWithContext<{
@@ -17,6 +18,7 @@ export const Route = createRootRouteWithContext<{
       <AuthProvider>
         <NavigationProgress />
         <Outlet />
+        <TwoFactorGate />
         <Toaster duration={5000} />
         <GlobalConfirm />
         {import.meta.env.MODE === 'development' && (

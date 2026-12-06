@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/context/AuthContext'
 import { auth } from '@/lib/firebase'
 import { responseErrorMessage } from '@/lib/response-error'
+import { clearStoredTwoFactorToken } from '@/lib/two-factor'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -49,6 +50,7 @@ export default function TransportistaLogin() {
     if (!email.trim() || !password) { toast.error('Ingresa tu correo y contraseña.'); return }
     setSubmitting(true)
     try {
+      clearStoredTwoFactorToken()
       const credential = await signInWithEmailAndPassword(auth, email.trim(), password)
       const token = await credential.user.getIdToken()
       const response = await fetch(`${API_URL}/api/auth/login`, {
@@ -68,8 +70,7 @@ export default function TransportistaLogin() {
         throw new Error('Acceso restringido: se requiere una cuenta activa con rol TRANSPORTISTA.')
       }
       setDbUser(account)
-      toast.success('Sesión de transportista iniciada.')
-      await navigate({ to: '/transportista' })
+      toast.info('Credenciales validadas. Completa la verificación de dos pasos para entrar.')
     } catch (error) {
       toast.error(errorText(error))
     } finally { setSubmitting(false) }

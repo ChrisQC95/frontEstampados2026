@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FirebaseError } from "firebase/app";
 import {
   Dialog,
@@ -19,6 +19,7 @@ import { auth } from "@/lib/firebase";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { responseErrorMessage } from "@/lib/response-error";
+import { clearStoredTwoFactorToken } from "@/lib/two-factor";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -84,7 +85,7 @@ export function AuthModal({
   authEndpoint = "/api/auth/tienda/login",
   onAuthenticated,
 }: AuthModalProps) {
-  const { resetPassword, setDbUser } = useAuth();
+  const { resetPassword, setDbUser, user, sessionReady, twoFactorState } = useAuth();
   const [activeTab, setActiveTab] = useState<"login" | "register">(defaultTab);
   const [email, setEmail] = useState(() => localStorage.getItem(REMEMBER_EMAIL_KEY) || "");
   const [password, setPassword] = useState("");
@@ -93,8 +94,22 @@ export function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const pendingAuthenticatedRef = useRef<{ userData: SyncedUser; successMessage: string } | null>(null);
 
   const passwordSecurityError = useMemo(() => getPasswordSecurityError(password), [password]);
+
+  useEffect(() => {
+    if (!user) {
+      pendingAuthenticatedRef.current = null;
+      return;
+    }
+    if (sessionReady && twoFactorState === "verified" && pendingAuthenticatedRef.current) {
+      const pending = pendingAuthenticatedRef.current;
+      pendingAuthenticatedRef.current = null;
+      onAuthenticated?.(pending.userData);
+      toast.success(pending.successMessage);
+    }
+  }, [user, sessionReady, twoFactorState, onAuthenticated]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -178,11 +193,12 @@ export function AuthModal({
       }
 
       persistRememberedEmail();
+      pendingAuthenticatedRef.current = { userData, successMessage };
       setDbUser(userData);
-      onAuthenticated?.(userData);
-      toast.success(successMessage);
+      toast.info("Credenciales validadas. Completa la verificación de dos pasos.");
       onClose();
     } catch (error) {
+      pendingAuthenticatedRef.current = null;
       await signOut(auth);
       setDbUser(null);
       throw error;
@@ -195,6 +211,7 @@ export function AuthModal({
 
     setLoading(true);
     try {
+      clearStoredTwoFactorToken();
       const userCredential = await signInWithEmailAndPassword(auth, email.trim(), password);
       await finishAuthenticatedFlow(userCredential.user, "Sesión iniciada correctamente");
     } catch (error) {
@@ -210,6 +227,7 @@ export function AuthModal({
 
     setLoading(true);
     try {
+      clearStoredTwoFactorToken();
       const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
       await finishAuthenticatedFlow(userCredential.user, "Cuenta de cliente creada correctamente");
     } catch (error) {

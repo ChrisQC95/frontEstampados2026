@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { auth } from '@/lib/firebase'
 import { responseErrorMessage } from '@/lib/response-error'
+import { clearStoredTwoFactorToken } from '@/lib/two-factor'
 import { useAuth } from '@/context/AuthContext'
 
 const API_URL = import.meta.env.VITE_API_URL
@@ -177,6 +178,7 @@ export default function LoginSistema() {
 
     setSubmitting(true)
     try {
+      clearStoredTwoFactorToken()
       const credential = await signInWithEmailAndPassword(auth, email.trim(), password)
       const userData = await syncUserWithBackend(credential.user)
       const roleCode = userData.rol?.codigo
@@ -194,8 +196,7 @@ export default function LoginSistema() {
       }
 
       setDbUser(userData)
-      toast.success('Sesión iniciada correctamente.')
-      navigate({ to: '/dashboard' })
+      toast.info('Credenciales validadas. Completa la verificación de dos pasos para ingresar.')
     } catch (error) {
       toast.error(authErrorMessage(error))
     } finally {

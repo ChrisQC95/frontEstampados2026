@@ -1,9 +1,18 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { onAuthStateChanged, signOut as firebaseSignOut, sendPasswordResetEmail, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import type { EmpresaPerfilDTO } from "@/features/configuracion/perfil/types";
+import {
+  clearStoredTwoFactorToken,
+  fetchTwoFactorStatus,
+  setStoredTwoFactorToken,
+  TWO_FACTOR_REQUIRED_EVENT,
+  type TwoFactorStatusResponse,
+} from "@/lib/two-factor";
 
 const API_URL = import.meta.env.VITE_API_URL;
+
+export type TwoFactorState = "idle" | "checking" | "needs_otp" | "verified";
 
 interface DbRole {
   id: number;
@@ -32,6 +41,10 @@ interface AuthContextType {
   setEmpresaPerfil: (perfil: EmpresaPerfilDTO | null) => void;
   loading: boolean;
   sessionReady: boolean;
+  twoFactorState: TwoFactorState;
+  twoFactorInfo: TwoFactorStatusResponse | null;
+  refreshTwoFactorStatus: () => Promise<TwoFactorState>;
+  completeTwoFactor: (token: string) => void;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   saveTempData: (key: string, data: unknown) => void;
@@ -65,7 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
   const [empresaPerfil, setEmpresaPerfil] = useState<EmpresaPerfilDTO | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [firebaseLoading, setFirebaseLoading] = useState(true);
+  const [twoFactorState, setTwoFactorState] = useState<TwoFactorState>("idle");
+  const [twoFactorInfo, setTwoFactorInfo] = useState<TwoFactorStatusResponse | null>(null);
 
   useEffect(() => {
     const appName = empresaPerfil?.nombreComercial?.trim()
@@ -99,13 +114,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setLoading(true);
+      setFirebaseLoading(true);
       setUser(currentUser);
       setDbUser(null);
       setEmpresaPerfil(null);
+      setTwoFactorState("idle");
+      setTwoFactorInfo(null);
 
       if (!currentUser) {
-        setLoading(false);
+        clearStoredTwoFactorToken();
+        setFirebaseLoading(false);
         return;
       }
 
@@ -117,16 +135,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
 
         setDbUser(data);
-
-        try {
-          const perfilData = await fetchJsonWithToken<EmpresaPerfilDTO>(
-            `${API_URL}/api/empresa-configuracion/usuario/${data.id}`,
-            token
-          );
-          setEmpresaPerfil(perfilData);
-        } catch {
-          setEmpresaPerfil(null);
-        }
       } catch (error) {
         setDbUser(null);
         setEmpresaPerfil(null);
@@ -138,21 +146,86 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
+        clearStoredTwoFactorToken();
         await firebaseSignOut(auth);
         setUser(null);
       } finally {
-        setLoading(false);
+        setFirebaseLoading(false);
       }
     });
 
     return () => unsubscribe();
   }, []);
 
+  const refreshTwoFactorStatus = useCallback(async (): Promise<TwoFactorState> => {
+    if (!user || !dbUser) {
+      setTwoFactorState("idle");
+      setTwoFactorInfo(null);
+      return "idle";
+    }
+
+    setTwoFactorState("checking");
+    try {
+      const token = await user.getIdToken();
+      const status = await fetchTwoFactorStatus(token);
+      setTwoFactorInfo(status);
+      const nextState: TwoFactorState = status.verified ? "verified" : "needs_otp";
+      setTwoFactorState(nextState);
+      return nextState;
+    } catch {
+      setTwoFactorState("needs_otp");
+      return "needs_otp";
+    }
+  }, [user, dbUser]);
+
+  useEffect(() => {
+    if (!user || !dbUser) {
+      setTwoFactorState("idle");
+      setTwoFactorInfo(null);
+      return;
+    }
+    void refreshTwoFactorStatus();
+  }, [user, dbUser, refreshTwoFactorStatus]);
+
+  useEffect(() => {
+    const handleTwoFactorRequired = () => {
+      if (user && dbUser) void refreshTwoFactorStatus();
+    };
+    window.addEventListener(TWO_FACTOR_REQUIRED_EVENT, handleTwoFactorRequired);
+    return () => window.removeEventListener(TWO_FACTOR_REQUIRED_EVENT, handleTwoFactorRequired);
+  }, [user, dbUser, refreshTwoFactorStatus]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || !dbUser || twoFactorState !== "verified") {
+      setEmpresaPerfil(null);
+      return;
+    }
+
+    user.getIdToken()
+      .then((token) => fetchJsonWithToken<EmpresaPerfilDTO>(
+        `${API_URL}/api/empresa-configuracion/usuario/${dbUser.id}`,
+        token,
+      ))
+      .then((perfilData) => { if (active) setEmpresaPerfil(perfilData); })
+      .catch(() => { if (active) setEmpresaPerfil(null); });
+
+    return () => { active = false; };
+  }, [user, dbUser, twoFactorState]);
+
+  const completeTwoFactor = useCallback((token: string) => {
+    if (token) setStoredTwoFactorToken(token);
+    setTwoFactorState("verified");
+  }, []);
+
   const signOut = async () => {
+    clearStoredTwoFactorToken();
     await firebaseSignOut(auth);
     setUser(null);
     setDbUser(null);
     setEmpresaPerfil(null);
+    setTwoFactorState("idle");
+    setTwoFactorInfo(null);
   };
 
   const resetPassword = async (email: string) => {
@@ -177,6 +250,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const loading = firebaseLoading
+    || (Boolean(user && dbUser) && (twoFactorState === "idle" || twoFactorState === "checking"));
+
   const value: AuthContextType = {
     user,
     dbUser,
@@ -184,7 +260,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     empresaPerfil,
     setEmpresaPerfil,
     loading,
-    sessionReady: Boolean(user && dbUser),
+    sessionReady: Boolean(user && dbUser && twoFactorState === "verified"),
+    twoFactorState,
+    twoFactorInfo,
+    refreshTwoFactorStatus,
+    completeTwoFactor,
     signOut,
     resetPassword,
     saveTempData,
